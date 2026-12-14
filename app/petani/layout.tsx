@@ -30,7 +30,7 @@ const petaniMenus = [
   },
   {
     label: "Kasus saya",
-    href: "/petani/kasus/KS-2611-001",
+    href: "/petani/kasus",
     matchPrefix: "/petani/kasus",
     icon: FileText,
   },

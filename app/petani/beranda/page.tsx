@@ -181,8 +181,11 @@ export default function PetaniBerandaPage() {
           ROW 1: EARLY WARNING BANNER & WEATHER CARD
       ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-7">
-        {/* Left: Olive Early Warning Banner */}
-        <div className="lg:col-span-8 rounded-[24px] bg-[#648519] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 relative overflow-hidden">
+        {/* Left: Olive Early Warning Banner (Seluruh Card & Teks Klik ke Crop Radar) */}
+        <Link
+          href="/petani/radar"
+          className="lg:col-span-8 group rounded-[24px] bg-[#648519] hover:bg-[#597715] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 relative overflow-hidden transition cursor-pointer"
+        >
           <div className="space-y-3.5 max-w-md z-10">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#1A1D18] text-[11px] font-semibold">
               <TriangleAlert className="w-3.5 h-3.5 text-[#1A1D18]" />
@@ -198,13 +201,10 @@ export default function PetaniBerandaPage() {
             </p>
 
             <div className="pt-1">
-              <Link
-                href="/petani/radar"
-                className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-white hover:underline"
-              >
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-white group-hover:underline">
                 <span>Lihat di Crop Radar</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              </span>
             </div>
           </div>
 
@@ -213,10 +213,10 @@ export default function PetaniBerandaPage() {
             <img
               src="https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=500&q=80"
               alt="Gejala antraknosa pada buah cabai merah"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           </div>
-        </div>
+        </Link>
 
         {/* Right: Kebun Weather Card */}
         <div className="lg:col-span-4 rounded-[24px] bg-[#EEF4E4]/75 border border-[#E3ECD4] p-6 flex flex-col justify-between">
@@ -326,6 +326,7 @@ export default function PetaniBerandaPage() {
           ROW 3: KASUS SAYA & DARI KOMUNITAS
       ===================================================================== */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-8">
+
         {/* Left: Kasus saya (8 cols) */}
         <div className="lg:col-span-8 rounded-2xl bg-white border border-[#E6EAE2] p-6">
           <div className="flex items-center justify-between">
