@@ -21,6 +21,7 @@ function Field({ label, Icon, ...props }: FieldProps) {
 
 export default function RegisterForm() {
   const router = useRouter();
+  const [role, setRole] = useState<"petani" | "mitra">("petani");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -38,6 +39,7 @@ export default function RegisterForm() {
           hp: form.get("hp"),
           email: form.get("email"),
           sandi: form.get("sandi"),
+          role,
         }),
       });
       const data = await res.json();
@@ -56,11 +58,45 @@ export default function RegisterForm() {
 
   return (
     <div className="w-full max-w-sm">
-      <h1 className="text-2xl font-bold">Buat akun petani</h1>
-      <p className="mt-1 text-sm text-neutral-500">Lokasi kebun diatur di langkah berikutnya.</p>
+      <h1 className="text-2xl font-bold">
+        {role === "mitra" ? "Buat akun mitra usaha" : "Buat akun petani"}
+      </h1>
+      <p className="mt-1 text-sm text-neutral-500">
+        {role === "mitra"
+          ? "Kelola toko, produk, promosi, dan pemesanan petani."
+          : "Lokasi kebun diatur di langkah berikutnya."}
+      </p>
+
+      <div className="mt-5 grid grid-cols-2 rounded-xl bg-neutral-100 p-1 text-xs font-medium">
+        <button
+          type="button"
+          onClick={() => setRole("petani")}
+          className={`rounded-lg py-2 transition cursor-pointer ${
+            role === "petani" ? "bg-white font-semibold shadow-sm" : "text-neutral-500"
+          }`}
+        >
+          Petani
+        </button>
+        <button
+          type="button"
+          onClick={() => setRole("mitra")}
+          className={`rounded-lg py-2 transition cursor-pointer ${
+            role === "mitra" ? "bg-white font-semibold shadow-sm" : "text-neutral-500"
+          }`}
+        >
+          Mitra Usaha
+        </button>
+      </div>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        <Field label="Nama lengkap" Icon={User} name="nama" required autoComplete="name" placeholder="Nama sesuai KTP" />
+        <Field
+          label={role === "mitra" ? "Nama toko / mitra" : "Nama lengkap"}
+          Icon={User}
+          name="nama"
+          required
+          autoComplete="name"
+          placeholder={role === "mitra" ? "Contoh: Toko Tani Sejahtera" : "Nama sesuai KTP"}
+        />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Nomor HP" Icon={Smartphone} name="hp" type="tel" required autoComplete="tel" placeholder="0812 3456 7890" />
           <Field label="Email (opsional)" Icon={Mail} name="email" type="email" autoComplete="email" placeholder="nama@email.com" />
@@ -77,7 +113,7 @@ export default function RegisterForm() {
 
         {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
 
-        <button type="submit" disabled={loading} className="w-full rounded-xl bg-[#93bf24] py-3 text-sm font-semibold text-white hover:bg-[#82aa1e] disabled:opacity-60">
+        <button type="submit" disabled={loading} className="w-full rounded-xl bg-[#93bf24] py-3 text-sm font-semibold text-white hover:bg-[#82aa1e] disabled:opacity-60 cursor-pointer">
           {loading ? "Memproses..." : "Daftar"}
         </button>
       </form>

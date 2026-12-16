@@ -1,10 +1,9 @@
 import "server-only";
-import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
-import { db, users } from "@/db";
 import type { Role } from "./constants";
 import { ApiError } from "./http";
 import { SESSION_COOKIE, verifySession } from "./jwt";
+import { findStoredUserById } from "./users-db";
 
 export type CurrentUser = {
   id: string;
@@ -14,16 +13,19 @@ export type CurrentUser = {
   role: Role;
 };
 
-/** Pengguna yang sedang login, atau null. Peran selalu diambil dari DB (bukan dari token). */
+/** Pengguna yang sedang login, atau null. Peran diambil dari JSON user store. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await verifySession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session) return null;
-  const user = db
-    .select({ id: users.id, nama: users.nama, hp: users.hp, email: users.email, role: users.role })
-    .from(users)
-    .where(eq(users.id, session.sub))
-    .get();
-  return user ?? null;
+  const user = await findStoredUserById(session.sub);
+  if (!user) return null;
+  return {
+    id: user.id,
+    nama: user.nama,
+    hp: user.hp,
+    email: user.email,
+    role: user.role,
+  };
 }
 
 export async function requireUser(): Promise<CurrentUser> {

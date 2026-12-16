@@ -3,10 +3,10 @@ import type { Role } from "@/lib/constants";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
 
 // Halaman per area hanya boleh dibuka peran tertentu. (API tetap cek sendiri lewat requireRole.)
+// Catatan: /mitra dibuka sebagai portal demo & manajemen toko berbasis JSON (lihat tombol "Lihat demo mitra" di beranda).
 const AREAS: { prefix: string; roles: Role[] }[] = [
   { prefix: "/petani", roles: ["petani", "admin"] },
   { prefix: "/penyuluh", roles: ["penyuluh", "admin"] },
-  { prefix: "/mitra", roles: ["mitra", "admin"] },
   { prefix: "/admin", roles: ["admin"] },
 ];
 

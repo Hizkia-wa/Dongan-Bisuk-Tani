@@ -29,6 +29,7 @@ export const registerSchema = z.object({
     .max(72, "Kata sandi maksimal 72 karakter")
     .regex(/[A-Za-z]/, "Kata sandi harus mengandung huruf")
     .regex(/[0-9]/, "Kata sandi harus mengandung angka"),
+  role: z.enum(["petani", "mitra"]).optional().default("petani"),
 });
 
 export const loginSchema = z.object({
