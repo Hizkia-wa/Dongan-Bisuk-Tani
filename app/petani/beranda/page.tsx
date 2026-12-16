@@ -2,6 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import NotifikasiPopover from "@/components/shared/NotifikasiPopover";
+import AjukanPertanyaanModal from "@/components/komunitas/AjukanPertanyaanModal";
 import {
   Search,
   Bell,
@@ -100,8 +103,14 @@ const communityHighlights = [
 ];
 
 export default function PetaniBerandaPage() {
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotif, setShowNotif] = useState(false);
+  const [isAskModalOpen, setIsAskModalOpen] = useState(false);
+
+  const handleAskSubmit = () => {
+    router.push("/petani/komunitas");
+  };
 
   const filteredCases = myCases.filter((item) =>
     item.title.toLowerCase().includes(searchQuery.toLowerCase())
@@ -137,33 +146,7 @@ export default function PetaniBerandaPage() {
 
           {/* Notification Bell */}
           <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowNotif(!showNotif)}
-              aria-label="Notifikasi"
-              className="w-10 h-10 rounded-full bg-white hover:bg-gray-50 border border-[#E6EAE2] flex items-center justify-center relative transition cursor-pointer"
-            >
-              <Bell className="w-4 h-4 text-[#1A1D18]" />
-              <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E5484D]" />
-            </button>
-
-            {showNotif && (
-              <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-[#E6EAE2] shadow-lg p-4 z-30">
-                <p className="text-xs font-bold text-[#1A1D18]">
-                  Notifikasi Kebun
-                </p>
-                <div className="mt-2.5 space-y-2.5 text-xs text-[#5C6457]">
-                  <p className="p-2.5 rounded-xl bg-[#F5F8EE] text-[#1A1D18]">
-                    Peringatan dini: 12 laporan antraknosa cabai terdeteksi di
-                    sekitar Berastagi.
-                  </p>
-                  <p className="px-1">
-                    Kasus <strong>Bercak daun tomat</strong> telah ditinjau
-                    oleh penyuluh.
-                  </p>
-                </div>
-              </div>
-            )}
+            <NotifikasiPopover />
           </div>
 
           {/* Primary CTA */}
@@ -284,16 +267,13 @@ export default function PetaniBerandaPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-3.5">
           {quickActions.map((action) => {
             const IconComponent = action.icon;
-            return (
-              <Link
-                key={action.title}
-                href={action.href}
-                className={`rounded-2xl p-5 transition flex flex-col justify-between ${
-                  action.featured
-                    ? "bg-[#82B21D] hover:bg-[#739F18] text-white shadow-2xs"
-                    : "bg-white border border-[#E6EAE2] hover:border-[#82B21D] text-[#1A1D18]"
-                }`}
-              >
+            const cardClassName = `rounded-2xl p-5 transition flex flex-col justify-between text-left ${
+              action.featured
+                ? "bg-[#82B21D] hover:bg-[#739F18] text-white shadow-2xs"
+                : "bg-white border border-[#E6EAE2] hover:border-[#82B21D] text-[#1A1D18]"
+            }`;
+            const cardContent = (
+              <>
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                     action.featured
@@ -316,6 +296,29 @@ export default function PetaniBerandaPage() {
                     {action.desc}
                   </p>
                 </div>
+              </>
+            );
+
+            if (action.title === "Konsultasi") {
+              return (
+                <button
+                  key={action.title}
+                  type="button"
+                  onClick={() => setIsAskModalOpen(true)}
+                  className={`${cardClassName} cursor-pointer`}
+                >
+                  {cardContent}
+                </button>
+              );
+            }
+
+            return (
+              <Link
+                key={action.title}
+                href={action.href}
+                className={cardClassName}
+              >
+                {cardContent}
               </Link>
             );
           })}
@@ -332,7 +335,7 @@ export default function PetaniBerandaPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-[15px] font-bold text-[#1A1D18]">Kasus saya</h2>
             <Link
-              href="/petani/kasus/KS-2611-001"
+              href="/petani/kasus/"
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E7D16] hover:underline"
             >
               <span>Lihat semua</span>
@@ -438,6 +441,12 @@ export default function PetaniBerandaPage() {
           </div>
         </div>
       </section>
+
+      <AjukanPertanyaanModal
+        isOpen={isAskModalOpen}
+        onClose={() => setIsAskModalOpen(false)}
+        onSubmit={handleAskSubmit}
+      />
     </main>
   );
 }

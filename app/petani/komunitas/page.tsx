@@ -1,5 +1,16 @@
 "use client";
 
+// 1. Tambahkan import di bagian atas:
+import AjukanPertanyaanModal, {
+  type NewQuestionPayload,
+} from "@/components/komunitas/AjukanPertanyaanModal";
+import {
+  COMMUNITY_STORAGE_KEY,
+  initialDiscussions,
+  type DiscussionItem,
+  type FilterPill,
+} from "@/features/komunitas/data";
+
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -12,43 +23,7 @@ import {
   Clock,
   TrendingUp,
   BadgeCheck,
-  X,
-  Send,
 } from "lucide-react";
-
-type FilterPill =
-  | "Semua"
-  | "Cabai"
-  | "Tomat"
-  | "Bawang merah"
-  | "Belum terjawab"
-  | "Jawaban terpilih";
-
-interface DiscussionReply {
-  id: string;
-  author: string;
-  roleBadge?: string;
-  isVerified?: boolean;
-  isAi?: boolean;
-  timeAgo: string;
-  content: string;
-}
-
-interface DiscussionItem {
-  id: string;
-  initials: string;
-  author: string;
-  district: string;
-  timeAgo: string;
-  title: string;
-  excerpt: string;
-  commodity?: "Cabai" | "Tomat" | "Bawang merah";
-  tags: string[];
-  answerCount: number;
-  status: "selected_answer" | "ai_answered" | "unanswered";
-  statusLabel: string;
-  replies: DiscussionReply[];
-}
 
 const filterOptions: FilterPill[] = [
   "Semua",
@@ -57,82 +32,6 @@ const filterOptions: FilterPill[] = [
   "Bawang merah",
   "Belum terjawab",
   "Jawaban terpilih",
-];
-
-const initialDiscussions: DiscussionItem[] = [
-  {
-    id: "DISC-01",
-    initials: "MS",
-    author: "Mangatur Sinaga",
-    district: "Kec. Merdeka",
-    timeAgo: "1 jam lalu",
-    title: "Daun cabai keriting dan menguning di pucuk, apa penyebabnya?",
-    excerpt:
-      "Mulai terlihat 5 hari lalu di sekitar 20 batang. Sudah disemprot insektisida sekali tapi belum membaik.",
-    commodity: "Cabai",
-    tags: ["Cabai", "Hama"],
-    answerCount: 4,
-    status: "selected_answer",
-    statusLabel: "Jawaban terpilih",
-    replies: [
-      {
-        id: "REP-1",
-        author: "Sari Ginting",
-        roleBadge: "PPL Kec. Berastagi",
-        isVerified: true,
-        timeAgo: "42 menit lalu",
-        content:
-          "Gejala pucuk keriting ke atas disertai menguning mengarah ke serangan hama thrips atau tungau yang membawa virus kuning. Hindari memakai bahan aktif insektisida yang sama berturut-turut, pasang perangkap likat kuning, dan pangkas pucuk yang sudah parah.",
-      },
-      {
-        id: "REP-2",
-        author: "Analisis Awal AI",
-        isAi: true,
-        timeAgo: "58 menit lalu",
-        content:
-          "Kemungkinan besar vektor kutu kebul (Bemisia tabaci) atau thrips. Periksa bagian bawah daun muda menggunakan kaca pembesar.",
-      },
-    ],
-  },
-  {
-    id: "DISC-02",
-    initials: "LS",
-    author: "Lina Sembiring",
-    district: "Kec. Tigapanah",
-    timeAgo: "12 menit lalu",
-    title: "Pangkal bawang merah busuk setelah hujan deras dua hari",
-    excerpt: "Daun layu mulai dari ujung, pangkal umbi lembek dan berbau.",
-    commodity: "Bawang merah",
-    tags: ["Bawang merah", "Penyakit"],
-    answerCount: 1,
-    status: "ai_answered",
-    statusLabel: "Dijawab AI",
-    replies: [
-      {
-        id: "REP-3",
-        author: "Analisis Awal AI",
-        isAi: true,
-        timeAgo: "10 menit lalu",
-        content:
-          "Ciri umbi lembek dan berbau setelah curah hujan tinggi mengindikasikan busuk lunak bakteri (Erwinia) atau moler (Fusarium). Segera cabut rumpun terinfeksi agar tidak menular lewat aliran air parit dan perbaiki drainase bedengan.",
-      },
-    ],
-  },
-  {
-    id: "DISC-03",
-    initials: "JT",
-    author: "Jonas Tarigan",
-    district: "Kec. Berastagi",
-    timeAgo: "3 jam lalu",
-    title: "Lebih baik menyemprot pagi atau sore saat musim hujan?",
-    excerpt:
-      "Hujan biasanya turun sore. Takut obat tercuci kalau disemprot siang.",
-    tags: ["Budidaya"],
-    answerCount: 0,
-    status: "unanswered",
-    statusLabel: "Belum terjawab",
-    replies: [],
-  },
 ];
 
 const trendingTopics = [
@@ -155,21 +54,33 @@ const localAdvisors = [
 ];
 
 export default function PetaniKomunitasPage() {
-  const [discussions, setDiscussions] =
-    useState<DiscussionItem[]>(initialDiscussions);
-  const [activeFilter, setActiveFilter] = useState<FilterPill>("Semua");
+  const [discussions, setDiscussions] = useState<DiscussionItem[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(COMMUNITY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as DiscussionItem[];
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {
+        // Abaikan error parsing storage
+      }
+    }
+    return initialDiscussions;
+  });
+  const [activeFilter, setActiveFilter] = useState<FilterPill>(() => {
+    if (typeof window === "undefined") return "Semua";
+    const filterParam = new URLSearchParams(window.location.search).get(
+      "filter"
+    ) as FilterPill | null;
+    return filterParam && filterOptions.includes(filterParam)
+      ? filterParam
+      : "Semua";
+  });
   const [showNotif, setShowNotif] = useState(false);
 
   // Modal Ajukan Pertanyaan
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newExcerpt, setNewExcerpt] = useState("");
-  const [newTag, setNewTag] = useState<"Cabai" | "Tomat" | "Bawang merah" | "Budidaya">("Cabai");
-
-  // Modal Detail Diskusi
-  const [selectedDiscussion, setSelectedDiscussion] =
-    useState<DiscussionItem | null>(null);
-  const [replyText, setReplyText] = useState("");
 
   const filteredDiscussions = discussions.filter((item) => {
     if (activeFilter === "Semua") return true;
@@ -181,65 +92,51 @@ export default function PetaniKomunitasPage() {
     );
   });
 
-  const handleCreateQuestion = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+    const handleCreateQuestion = (payload: NewQuestionPayload) => {
+    const isAiTarget = payload.target === "ai";
 
     const created: DiscussionItem = {
-      id: `DISC-0${discussions.length + 1}`,
-      initials: "FS",
-      author: "Febri Silaen",
-      district: "Kec. Berastagi",
-      timeAgo: "Baru saja",
-      title: newTitle.trim(),
-      excerpt:
-        newExcerpt.trim() ||
+        id: `DISC-0${discussions.length + 1}`,
+        initials: payload.showName ? "FS" : "PB",
+        author: payload.showName ? "Febri Silaen" : "Petani Kec. Berastagi",
+        district: "Kec. Berastagi",
+        timeAgo: "Baru saja",
+        title: payload.title,
+        excerpt:
+        payload.detail ||
         "Mohon saran dari rekan petani dan penyuluh di sekitar Berastagi.",
-      commodity: newTag === "Budidaya" ? undefined : newTag,
-      tags: newTag === "Budidaya" ? ["Budidaya"] : [newTag, "Tanya Jawab"],
-      answerCount: 0,
-      status: "unanswered",
-      statusLabel: "Belum terjawab",
-      replies: [],
+        commodity: payload.commodity,
+        tags: [payload.commodity, isAiTarget ? "Analisis AI" : "Tanya Jawab"],
+        answerCount: isAiTarget ? 1 : 0,
+        status: isAiTarget ? "ai_answered" : "unanswered",
+        statusLabel: isAiTarget ? "Dijawab AI" : "Belum terjawab",
+        replies: isAiTarget
+        ? [
+            {
+                id: `REP-${Date.now()}`,
+                author: "Analisis Awal AI",
+                isAi: true,
+                timeAgo: "Baru saja",
+                content: `Berdasarkan gejala pada ${payload.commodity.toLowerCase()} yang dijelaskan, periksa kelembapan sekitar pangkal batang dan bagian bawah daun. Ini analisis awal—penyuluh setempat dapat memvalidasi penanganan lebih lanjut.`,
+            },
+            ]
+        : [],
     };
 
-    setDiscussions([created, ...discussions]);
-    setNewTitle("");
-    setNewExcerpt("");
-    setIsAskModalOpen(false);
+    const updatedDiscussions = [created, ...discussions];
+    setDiscussions(updatedDiscussions);
     setActiveFilter("Semua");
-  };
-
-  const handleSendReply = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedDiscussion || !replyText.trim()) return;
-
-    const newReply: DiscussionReply = {
-      id: `REP-${Date.now()}`,
-      author: "Febri Silaen",
-      roleBadge: "Petani · Berastagi",
-      timeAgo: "Baru saja",
-      content: replyText.trim(),
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          COMMUNITY_STORAGE_KEY,
+          JSON.stringify(updatedDiscussions)
+        );
+      } catch {
+        // Abaikan error storage
+      }
+    }
     };
-
-    const updatedList = discussions.map((item) => {
-      if (item.id !== selectedDiscussion.id) return item;
-      const updatedItem: DiscussionItem = {
-        ...item,
-        answerCount: item.answerCount + 1,
-        status:
-          item.status === "unanswered" ? "ai_answered" : item.status,
-        statusLabel:
-          item.status === "unanswered" ? "Sudah dijawab" : item.statusLabel,
-        replies: [...item.replies, newReply],
-      };
-      setSelectedDiscussion(updatedItem);
-      return updatedItem;
-    });
-
-    setDiscussions(updatedList);
-    setReplyText("");
-  };
 
   return (
     <main className="max-w-[1140px] mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-9">
@@ -348,10 +245,10 @@ export default function PetaniKomunitasPage() {
         <div className="lg:col-span-8 space-y-4">
           {filteredDiscussions.length > 0 ? (
             filteredDiscussions.map((item) => (
-              <article
+              <Link
                 key={item.id}
-                onClick={() => setSelectedDiscussion(item)}
-                className="rounded-2xl bg-white border border-[#E6EAE2] hover:border-[#D4DEC6] p-6 transition cursor-pointer group"
+                href={`/petani/komunitas/${item.id}`}
+                className="block rounded-2xl bg-white border border-[#E6EAE2] hover:border-[#82B21D] p-6 transition cursor-pointer group"
               >
                 {/* Author Header */}
                 <div className="flex items-center gap-3">
@@ -421,7 +318,7 @@ export default function PetaniKomunitasPage() {
                     )}
                   </div>
                 </div>
-              </article>
+              </Link>
             ))
           ) : (
             <div className="rounded-2xl bg-white border border-[#E6EAE2] p-10 text-center">
@@ -514,208 +411,11 @@ export default function PetaniKomunitasPage() {
       {/* =====================================================================
           MODAL 1: AJUKAN PERTANYAAN BARU
       ===================================================================== */}
-      {isAskModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setIsAskModalOpen(false)}
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[480px] rounded-3xl bg-white p-6 sm:p-7 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-[#1A1D18]">
-                Ajukan pertanyaan ke komunitas
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsAskModalOpen(false)}
-                className="p-1.5 rounded-xl text-[#7A8274] hover:text-[#1A1D18] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateQuestion} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#1A1D18] mb-1.5">
-                  Topik tanaman / kategori
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {(["Cabai", "Tomat", "Bawang merah", "Budidaya"] as const).map(
-                    (tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => setNewTag(tag)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
-                          newTag === tag
-                            ? "bg-[#82B21D] border-[#82B21D] text-white"
-                            : "bg-white border-[#E2E8D8] text-[#2C3128]"
-                        }`}
-                      >
-                        {tag}
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1A1D18] mb-1.5">
-                  Judul pertanyaan
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Contoh: Dosis pupuk susulan cabai saat mulai berbunga?"
-                  className="w-full rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white px-3.5 py-2.5 text-xs sm:text-[13px] text-[#1A1D18] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1A1D18] mb-1.5">
-                  Detail kondisi di kebun
-                </label>
-                <textarea
-                  rows={3}
-                  value={newExcerpt}
-                  onChange={(e) => setNewExcerpt(e.target.value)}
-                  placeholder="Jelaskan umur tanaman, gejala, atau perlakuan yang sudah dilakukan..."
-                  className="w-full rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white p-3.5 text-xs sm:text-[13px] text-[#1A1D18] focus:outline-none resize-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-sm font-semibold transition cursor-pointer"
-              >
-                Kirim pertanyaan
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* =====================================================================
-          MODAL 2: DETAIL DISKUSI & BALAS JAWABAN
-      ===================================================================== */}
-      {selectedDiscussion && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setSelectedDiscussion(null)}
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[560px] max-h-[85vh] overflow-y-auto rounded-3xl bg-white p-6 sm:p-7 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-[#EEF4E4] text-[#35530E] text-xs font-semibold flex items-center justify-center">
-                  {selectedDiscussion.initials}
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#1A1D18]">
-                    {selectedDiscussion.author}
-                  </p>
-                  <p className="text-[11px] text-[#7A8274]">
-                    {selectedDiscussion.district} · {selectedDiscussion.timeAgo}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedDiscussion(null)}
-                className="p-1.5 rounded-xl text-[#7A8274] hover:text-[#1A1D18] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <h2 className="text-base sm:text-lg font-bold text-[#1A1D18] mt-4">
-              {selectedDiscussion.title}
-            </h2>
-            <p className="text-xs sm:text-[13px] text-[#5C6457] mt-1.5 leading-relaxed">
-              {selectedDiscussion.excerpt}
-            </p>
-
-            {/* Replies Section */}
-            <div className="mt-5 pt-5 border-t border-[#EFEFEF] space-y-3">
-              <p className="text-xs font-bold text-[#1A1D18]">
-                Jawaban ({selectedDiscussion.replies.length})
-              </p>
-
-              {selectedDiscussion.replies.length > 0 ? (
-                selectedDiscussion.replies.map((rep) => (
-                  <div
-                    key={rep.id}
-                    className={`rounded-2xl p-4 border ${
-                      rep.isVerified
-                        ? "bg-[#F5F8EE] border-[#DCE5CE]"
-                        : "bg-[#F8F9F7] border-[#ECEFEA]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-[#1A1D18]">
-                          {rep.author}
-                        </span>
-                        {rep.isVerified && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#82B21D] text-white text-[10px] font-semibold">
-                            <ShieldCheck className="w-3 h-3" />
-                            <span>Jawaban terpilih</span>
-                          </span>
-                        )}
-                        {rep.isAi && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#E2E8D8] text-[#5C6457] text-[10px] font-semibold">
-                            <ScanLine className="w-3 h-3" />
-                            <span>AI</span>
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[11px] text-[#7A8274]">
-                        {rep.timeAgo}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#2C3128] mt-2 leading-relaxed">
-                      {rep.content}
-                    </p>
-                  </div>
-                ))
-              ) : (
-                <p className="text-xs text-[#7A8274]">
-                  Belum ada jawaban. Jadilah yang pertama membantu menjawab!
-                </p>
-              )}
-            </div>
-
-            {/* Reply Form */}
-            <form onSubmit={handleSendReply} className="mt-4 flex gap-2">
-              <input
-                type="text"
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Tulis saran atau pengalamanmu..."
-                className="flex-1 rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white px-3.5 py-2.5 text-xs text-[#1A1D18] focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-xs font-semibold transition cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Kirim</span>
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+        <AjukanPertanyaanModal
+            isOpen={isAskModalOpen}
+            onClose={() => setIsAskModalOpen(false)}
+            onSubmit={handleCreateQuestion}
+        />
     </main>
   );
 }

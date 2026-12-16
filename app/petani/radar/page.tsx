@@ -1,6 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import AturPeringatanModal, {
+  type AlertRadiusOption,
+  type AlertSettingsPayload,
+} from "@/components/radar/AturPeringatanModal";
 import {
   Bell,
   Check,
@@ -288,6 +293,7 @@ const sevenDayTrends = [
 ];
 
 export default function CropRadarPage() {
+  const router = useRouter();
   const [selectedCommodity, setSelectedCommodity] =
     useState<CommodityType>("Cabai");
   const [selectedRadius, setSelectedRadius] = useState<RadiusType>("5 km");
@@ -296,9 +302,6 @@ export default function CropRadarPage() {
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
 
   // State pengaturan peringatan dini
-  const [alertRadius, setAlertRadius] = useState<RadiusType>("5 km");
-  const [smsAlertEnabled, setSmsAlertEnabled] = useState(true);
-  const [weatherAlertEnabled, setWeatherAlertEnabled] = useState(true);
   const [alertSavedToast, setAlertSavedToast] = useState(false);
 
   const currentRadiusObj =
@@ -316,13 +319,17 @@ export default function CropRadarPage() {
       cl.minRadiusLevel <= currentRadiusObj.level
   );
 
-  const handleSaveAlertSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSelectedRadius(alertRadius);
+  const handleSaveAlertSettings = (settings: AlertSettingsPayload) => {
+    const mappedRadius: RadiusType =
+      settings.radius === "Satu kabupaten" ? "Kabupaten" : settings.radius;
+    setSelectedRadius(mappedRadius);
     setIsAlertModalOpen(false);
     setAlertSavedToast(true);
     setTimeout(() => setAlertSavedToast(false), 3000);
   };
+
+  const initialModalRadius: AlertRadiusOption =
+    selectedRadius === "Kabupaten" ? "Satu kabupaten" : selectedRadius;
 
   return (
     <main className="max-w-[1140px] mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-9">
@@ -617,8 +624,9 @@ export default function CropRadarPage() {
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setSelectedCommodity(item.commodity);
-                      setSelectedPin(null);
+                      router.push(
+                        `/petani/komunitas?filter=${encodeURIComponent(item.commodity)}`
+                      );
                     }}
                     className={`w-full text-left flex items-center justify-between gap-3 p-2 -mx-2 rounded-xl transition cursor-pointer ${
                       isActiveCrop ? "bg-[#F9FBF6]" : "hover:bg-[#FAFBF9]"
@@ -700,91 +708,14 @@ export default function CropRadarPage() {
       </div>
 
       {/* =====================================================================
-          MODAL: ATUR PERINGATAN CROP RADAR
+          MODAL: PENGATURAN PERINGATAN & NOTIFIKASI
       ===================================================================== */}
-      {isAlertModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setIsAlertModalOpen(false)}
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[420px] rounded-3xl bg-white p-6 sm:p-7 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-[#1A1D18]">
-                Atur peringatan Crop Radar
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsAlertModalOpen(false)}
-                className="p-1.5 rounded-xl text-[#7A8274] hover:text-[#1A1D18] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveAlertSettings} className="mt-4 space-y-5">
-              <div>
-                <label className="block text-xs font-semibold text-[#1A1D18] mb-2">
-                  Radius peringatan sekitar kebun
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {radiusTabs.map((rad) => (
-                    <button
-                      key={rad.label}
-                      type="button"
-                      onClick={() => setAlertRadius(rad.label)}
-                      className={`py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                        alertRadius === rad.label
-                          ? "bg-[#82B21D] border-[#82B21D] text-white font-semibold"
-                          : "bg-white border-[#E2E8D8] text-[#2C3128]"
-                      }`}
-                    >
-                      {rad.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F8F9F7] cursor-pointer">
-                  <span className="text-xs font-medium text-[#1A1D18]">
-                    Kirim SMS jika ada klaster tinggi baru
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={smsAlertEnabled}
-                    onChange={(e) => setSmsAlertEnabled(e.target.checked)}
-                    className="accent-[#82B21D] w-4 h-4"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F8F9F7] cursor-pointer">
-                  <span className="text-xs font-medium text-[#1A1D18]">
-                    Peringatan cuaca risiko jamur (&gt;85% RH)
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={weatherAlertEnabled}
-                    onChange={(e) => setWeatherAlertEnabled(e.target.checked)}
-                    className="accent-[#82B21D] w-4 h-4"
-                  />
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-sm font-semibold transition cursor-pointer"
-              >
-                Simpan pengaturan
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      <AturPeringatanModal
+        isOpen={isAlertModalOpen}
+        initialRadius={initialModalRadius}
+        onClose={() => setIsAlertModalOpen(false)}
+        onSave={handleSaveAlertSettings}
+      />
     </main>
   );
 }

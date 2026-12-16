@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import AnalisisLoadingCard from "@/components/lapor/AnalisisLoadingCard";
+import HasilAnalisisView from "@/components/lapor/HasilAnalisisView";
+
 import {
   ArrowLeft,
   Bell,
@@ -16,7 +19,6 @@ import {
   RefreshCw,
   HelpCircle,
   ScanLine,
-  Loader2,
 } from "lucide-react";
 
 const cropOptions = ["Cabai merah", "Bawang merah", "Lainnya"] as const;
@@ -56,7 +58,7 @@ export default function LaporMasalahPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Form states (default sesuai tampilan prototipe)
+  // Form states
   const [selectedCrop, setSelectedCrop] = useState<string>("Cabai merah");
   const [customCrop, setCustomCrop] = useState<string>("");
   const [selectedStage, setSelectedStage] = useState<string>("Berbuah");
@@ -77,9 +79,16 @@ export default function LaporMasalahPage() {
   const [photos, setPhotos] = useState<string[]>(defaultPhotos);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
 
-  // Submit & notification state
-  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  // Loading & notification state
+  const [step, setStep] = useState<"form" | "loading" | "result">("form");
   const [showNotif, setShowNotif] = useState<boolean>(false);
+  const handleAnalyze = () => {
+    setStep("loading");
+  };
+
+  const handleCompleteAnalysis = useCallback(() => {
+    setStep("result");
+  }, []);
 
   const toggleSymptom = (symptom: string) => {
     setSelectedSymptoms((prev) =>
@@ -118,12 +127,39 @@ export default function LaporMasalahPage() {
     setActivePhotoIndex((prev) => (prev + 1) % photos.length);
   };
 
-  const handleAnalyze = () => {
-    setIsAnalyzing(true);
-    setTimeout(() => {
-      router.push("/petani/kasus/KS-2611-001");
-    }, 800);
-  };
+  // Ambil nama kecamatan dari string lokasi (mis. "Berastagi")
+  const districtName =
+    location.replace(/^Kec\.\s*/i, "").split(",")[0] || "Berastagi";
+
+  // Tampilkan layar pemindaian AI (W-C3 / W-C4) saat proses analisis berjalan
+
+  if (step === "loading") {
+    return (
+      <main className="max-w-[1140px] mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-9">
+        <AnalisisLoadingCard
+          photoUrl={photos[activePhotoIndex]}
+          district={districtName}
+          onComplete={handleCompleteAnalysis}
+        />
+      </main>
+    );
+  }
+
+  if (step === "result") {
+    return (
+      <HasilAnalisisView
+        photoUrl={photos[activePhotoIndex]}
+        cropName={
+          selectedCrop === "Lainnya" && customCrop.trim()
+            ? customCrop.trim()
+            : selectedCrop
+        }
+        growthStage={selectedStage}
+        district={districtName}
+        onBackToForm={() => setStep("form")}
+      />
+    );
+  }
 
   return (
     <main className="max-w-[1140px] mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-9">
@@ -498,20 +534,10 @@ export default function LaporMasalahPage() {
           <button
             type="button"
             onClick={handleAnalyze}
-            disabled={isAnalyzing}
-            className="w-full py-3.5 px-6 rounded-xl bg-[#82B21D] hover:bg-[#739F18] disabled:opacity-70 text-white text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2.5 transition cursor-pointer"
+            className="w-full py-3.5 px-6 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2.5 transition cursor-pointer"
           >
-            {isAnalyzing ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Menganalisis foto &amp; gejala...</span>
-              </>
-            ) : (
-              <>
-                <ScanLine className="w-4 h-4" />
-                <span>Analisis dengan AI</span>
-              </>
-            )}
+            <ScanLine className="w-4 h-4" />
+            <span>Analisis dengan AI</span>
           </button>
         </aside>
       </div>
