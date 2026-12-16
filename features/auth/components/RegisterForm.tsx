@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, InputHTMLAttributes } from "react";
+import { FormEvent, InputHTMLAttributes, useState } from "react";
 import { Lock, LucideIcon, Mail, Smartphone, User } from "lucide-react";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; Icon: LucideIcon };
@@ -21,11 +21,37 @@ function Field({ label, Icon, ...props }: FieldProps) {
 
 export default function RegisterForm() {
   const router = useRouter();
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // TODO: kirim data ke backend dan verifikasi nomor HP. Saat ini hanya demo.
-    router.push("/pengaturan-awal");
+    setError("");
+    setLoading(true);
+    const form = new FormData(e.currentTarget);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nama: form.get("nama"),
+          hp: form.get("hp"),
+          email: form.get("email"),
+          sandi: form.get("sandi"),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Gagal mendaftar. Coba lagi.");
+        return;
+      }
+      router.push(data.redirectTo);
+      router.refresh();
+    } catch {
+      setError("Tidak bisa terhubung ke server.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -49,8 +75,10 @@ export default function RegisterForm() {
           Saya menyetujui Ketentuan Layanan dan Kebijakan Privasi Dongan Bisuk Tani.
         </label>
 
-        <button type="submit" className="w-full rounded-xl bg-[#93bf24] py-3 text-sm font-semibold text-white hover:bg-[#82aa1e]">
-          Daftar
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+
+        <button type="submit" disabled={loading} className="w-full rounded-xl bg-[#93bf24] py-3 text-sm font-semibold text-white hover:bg-[#82aa1e] disabled:opacity-60">
+          {loading ? "Memproses..." : "Daftar"}
         </button>
       </form>
 

@@ -3,31 +3,53 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Lock, MessageSquare, Settings, ShieldCheck, Smartphone, Store } from "lucide-react";
+import { Lock, MessageSquare, Smartphone } from "lucide-react";
 
 const roles = [
-  { id: "petani", label: "Petani", href: "/petani/beranda" },
-  { id: "penyuluh", label: "Penyuluh / Ahli", href: "/penyuluh" },
-  { id: "mitra", label: "Mitra Usaha", href: "/mitra" },
-];
-
-const demos = [
-  { label: "Penyuluh", href: "/penyuluh", Icon: ShieldCheck },
-  { label: "Mitra Usaha", href: "/mitra", Icon: Store },
-  { label: "Admin", href: "/admin", Icon: Settings },
-];
+  { id: "petani", label: "Petani" },
+  { id: "penyuluh", label: "Penyuluh / Ahli" },
+  { id: "mitra", label: "Mitra Usaha" },
+] as const;
 
 const field = "mt-2 flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-neutral-400 focus-within:border-[#93bf24]";
 const input = "w-full bg-transparent py-3 text-sm text-neutral-900 outline-none placeholder:text-neutral-400";
 
 export default function LoginForm() {
   const router = useRouter();
-  const [role, setRole] = useState(roles[0]);
+  const [role, setRole] = useState<(typeof roles)[number]>(roles[0]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // TODO: ganti dengan autentikasi asli. Saat ini hanya demo, tanpa cek akun.
-    router.push(role.href);
+    setError("");
+    setLoading(true);
+    const form = new FormData(e.currentTarget);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identitas: form.get("identitas"),
+          sandi: form.get("sandi"),
+          ingat: form.get("ingat") === "on",
+          peran: role.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Gagal masuk. Coba lagi.");
+        return;
+      }
+      const next = new URLSearchParams(window.location.search).get("next");
+      // hanya izinkan redirect ke path internal
+      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : data.redirectTo);
+      router.refresh();
+    } catch {
+      setError("Tidak bisa terhubung ke server.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -68,8 +90,10 @@ export default function LoginForm() {
           <Link href="/lupa-sandi" className="font-medium text-[#5f8015]">Lupa kata sandi?</Link>
         </div>
 
-        <button type="submit" className="w-full rounded-xl bg-[#93bf24] py-3 text-sm font-semibold text-white hover:bg-[#82aa1e]">
-          Masuk
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+
+        <button type="submit" disabled={loading} className="w-full rounded-xl bg-[#93bf24] py-3 text-sm font-semibold text-white hover:bg-[#82aa1e] disabled:opacity-60">
+          {loading ? "Memproses..." : "Masuk"}
         </button>
         <button type="button" className="flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 py-3 text-sm font-semibold hover:bg-neutral-50">
           <MessageSquare size={16} /> Masuk dengan kode SMS
@@ -79,17 +103,6 @@ export default function LoginForm() {
       <p className="mt-4 text-center text-xs text-neutral-500">
         Belum punya akun? <Link href="/daftar" className="font-semibold text-[#5f8015]">Daftar</Link>
       </p>
-
-      <div className="mt-4 rounded-xl bg-neutral-50 p-3">
-        <p className="text-[11px] text-neutral-500">Coba alur peran lain (demo prototipe)</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {demos.map(({ label, href, Icon }) => (
-            <Link key={label} href={href} className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium">
-              <Icon size={14} className="text-[#759c1f]" /> {label}
-            </Link>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
