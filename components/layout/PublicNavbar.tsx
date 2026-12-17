@@ -2,8 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Sprout } from "lucide-react";
 
 const navItems = [
   { label: "Beranda", href: "/" },
@@ -19,8 +19,14 @@ export default function PublicNavbar() {
       <div className="flex items-center justify-between">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#F4F7EE] border border-[#DCE5CE] flex items-center justify-center shadow-sm">
-            <Sprout className="w-5 h-5 text-[#2D4F1E]" strokeWidth={2.2} />
+          <div className="w-9 h-9 rounded-xl bg-[#F4F7EE] border border-[#DCE5CE] overflow-hidden flex items-center justify-center p-1 shadow-sm">
+            <Image
+              src="/logo/logo-dongan-tani.png"
+              alt="Logo Dongan Bisuk Tani"
+              width={36}
+              height={36}
+              className="w-full h-full object-contain"
+            />
           </div>
           <span className="font-semibold text-[15px] tracking-tight text-[#1A1D18]">
             Dongan Bisuk Tani

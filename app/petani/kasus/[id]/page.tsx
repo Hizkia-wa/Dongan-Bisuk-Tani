@@ -61,22 +61,49 @@ export default function DetailKasusPage() {
     }
   );
 
-  // Ambil data foto/tanaman terbaru jika berasal dari form Lapor Masalah
+  // Ambil detail kasus dari database (serta fallback sessionStorage jika baru lapor)
   useEffect(() => {
-    if (caseId !== "KS-2611-001") return;
-    try {
-      const saved = sessionStorage.getItem("dbt_latest_case");
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<CaseDetailData>;
-        setResolvedCase((prev) => ({
-          ...prev,
-          ...parsed,
-          id: "KS-2611-001",
-        }));
-      }
-    } catch {
-      // Abaikan jika sessionStorage tidak tersedia
-    }
+    let active = true;
+    fetch(`/api/kasus/${encodeURIComponent(caseId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        const row = json.data;
+        setResolvedCase({
+          id: row.id,
+          title: row.title,
+          crop: row.crop,
+          block: row.block,
+          district: row.district || "Kec. Berastagi",
+          photoUrl: row.image,
+          reportedDate: row.updatedAtLabel || "Hari ini",
+          reportedTime: row.updatedAtLabel || "Hari ini",
+          aiAnalyzedTime: row.updatedAtLabel || "Hari ini",
+          aiSummary: row.aiSummary,
+          growthStage: row.growthStage || "Berbuah",
+          symptoms: row.symptoms || "",
+          sharedToCommunity: Boolean(row.sharedToCommunity),
+          status:
+            row.statusType === "completed"
+              ? "Selesai"
+              : row.statusType === "verified"
+                ? "Ditinjau penyuluh"
+                : "Menunggu tinjauan",
+          reviewerName: row.reviewerName || "Sari Ginting",
+          reviewerRole:
+            row.reviewerRole || "PPL Kec. Berastagi · Terverifikasi",
+          reviewedAt: row.reviewedAt || undefined,
+          reviewerNote: row.reviewerNote || undefined,
+          treatmentTime: row.treatmentResult ? row.updatedAtLabel : undefined,
+          treatmentNote: row.treatmentResult || undefined,
+        });
+      })
+      .catch(() => {
+        // Abaikan jika gagal fetch
+      });
+    return () => {
+      active = false;
+    };
   }, [caseId]);
 
   return <DetailKasusView key={resolvedCase.id} initialData={resolvedCase} />;

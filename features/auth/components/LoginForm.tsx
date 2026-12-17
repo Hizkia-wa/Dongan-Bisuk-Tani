@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Lock, MessageSquare, Smartphone, Sparkles } from "lucide-react";
+import { Lock, MessageSquare, Settings, ShieldCheck, Smartphone, Sparkles, Store } from "lucide-react";
 
 const roles = [
-  { id: "petani", label: "Petani", demoEmail: "petani@dongan.test" },
-  { id: "penyuluh", label: "Penyuluh / Ahli", demoEmail: "penyuluh@dongan.test" },
+  { id: "petani", label: "Petani & Penyuluh", demoEmail: "petani@dongan.test" },
   { id: "mitra", label: "Mitra Usaha", demoEmail: "mitra@dongan.test" },
 ] as const;
 
@@ -18,7 +17,7 @@ const input =
 
 export default function LoginForm() {
   const router = useRouter();
-  const [role, setRole] = useState<(typeof roles)[number]>(roles[2]);
+  const [role, setRole] = useState<(typeof roles)[number]>(roles[0]);
   const [identitas, setIdentitas] = useState("");
   const [sandi, setSandi] = useState("");
   const [error, setError] = useState("");
@@ -67,6 +66,50 @@ export default function LoginForm() {
     }
   }
 
+  async function handleQuickPrototypeLogin(
+    targetMode: "penyuluh" | "mitra" | "admin"
+  ) {
+    setError("");
+    setLoading(true);
+    try {
+      const email =
+        targetMode === "penyuluh"
+          ? "petani@dongan.test"
+          : targetMode === "mitra"
+            ? "mitra@dongan.test"
+            : "admin@dongan.test";
+      const peran = targetMode === "penyuluh" ? "petani" : targetMode;
+
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identitas: email,
+          sandi: "Password123",
+          ingat: true,
+          peran,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Gagal masuk mode demo.");
+        return;
+      }
+      if (targetMode === "penyuluh") {
+        window.localStorage.setItem("dbt_penyuluh_verified", "true");
+        window.dispatchEvent(new Event("dbt-penyuluh-change"));
+        router.push("/petani/penyuluh");
+      } else {
+        router.push(data.redirectTo);
+      }
+      router.refresh();
+    } catch {
+      setError("Tidak bisa terhubung ke server.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="w-full max-w-sm">
       <h1 className="text-2xl font-bold">Selamat datang kembali</h1>
@@ -74,7 +117,7 @@ export default function LoginForm() {
         Masuk dengan nomor HP atau email yang terdaftar.
       </p>
 
-      <div className="mt-5 grid grid-cols-3 rounded-xl bg-neutral-100 p-1 text-xs font-medium">
+      <div className="mt-5 grid grid-cols-2 rounded-xl bg-neutral-100 p-1 text-xs font-medium">
         {roles.map((r) => (
           <button
             key={r.id}
@@ -89,6 +132,16 @@ export default function LoginForm() {
           </button>
         ))}
       </div>
+
+      {role.id === "petani" && (
+        <div className="mt-3 flex items-start gap-2 text-[11px] text-[#5C6457]">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4E7A14]" />
+          <p className="leading-snug">
+            Penyuluh memakai akun petani. Statusnya didapat dari rating jawaban
+            di komunitas.
+          </p>
+        </div>
+      )}
 
       {/* Helper Akun Demo */}
       <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#DCE5CE] bg-[#F4F7EE] px-3 py-2 text-[11px] text-[#353B31]">
@@ -186,6 +239,42 @@ export default function LoginForm() {
           Daftar
         </Link>
       </p>
+
+      {/* Coba alur peran lain (demo prototipe) */}
+      <div className="mt-5 rounded-2xl border border-neutral-200/80 bg-neutral-50/70 p-3.5">
+        <p className="text-[11px] font-medium text-neutral-500">
+          Coba alur peran lain (demo prototipe)
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleQuickPrototypeLogin("penyuluh")}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-neutral-800 hover:border-[#93bf24] transition cursor-pointer"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-[#5f8015]" />
+            <span>Mode penyuluh</span>
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleQuickPrototypeLogin("mitra")}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-neutral-800 hover:border-[#93bf24] transition cursor-pointer"
+          >
+            <Store className="h-3.5 w-3.5 text-[#5f8015]" />
+            <span>Mitra Usaha</span>
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleQuickPrototypeLogin("admin")}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-neutral-800 hover:border-[#93bf24] transition cursor-pointer"
+          >
+            <Settings className="h-3.5 w-3.5 text-[#5f8015]" />
+            <span>Admin</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

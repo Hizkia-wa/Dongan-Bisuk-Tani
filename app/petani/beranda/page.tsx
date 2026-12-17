@@ -4,7 +4,9 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import NotifikasiPopover from "@/components/shared/NotifikasiPopover";
-import AjukanPertanyaanModal from "@/components/komunitas/AjukanPertanyaanModal";
+import AjukanPertanyaanModal, {
+  type NewQuestionPayload,
+} from "@/components/komunitas/AjukanPertanyaanModal";
 import {
   Search,
   Bell,
@@ -108,7 +110,16 @@ export default function PetaniBerandaPage() {
   const [showNotif, setShowNotif] = useState(false);
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
 
-  const handleAskSubmit = () => {
+  const handleAskSubmit = async (payload: NewQuestionPayload) => {
+    try {
+      await fetch("/api/komunitas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      // Tetap arahkan ke komunitas jika gagal
+    }
     router.push("/petani/komunitas");
   };
 
