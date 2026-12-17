@@ -24,7 +24,7 @@ export default function MasukPage() {
           </div>
           <h2 className="mt-14 max-w-sm text-4xl font-light leading-tight">Satu akun untuk HP dan web.</h2>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/90">
-            Masuk untuk melanjutkan laporan, memantau kasus, dan membaca peringatan dari sekitar kebunmu.
+            Masuk sebagai Petani, Penyuluh, Mitra Usaha, atau Admin untuk melanjutkan aktivitas di platform.
           </p>
         </div>
       </section>
