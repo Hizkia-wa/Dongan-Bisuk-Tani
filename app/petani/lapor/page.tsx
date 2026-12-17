@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AnalisisLoadingCard from "@/components/lapor/AnalisisLoadingCard";
@@ -19,7 +19,23 @@ import {
   RefreshCw,
   HelpCircle,
   ScanLine,
+  WifiOff,
+  Save,
+  UploadCloud,
 } from "lucide-react";
+
+interface OfflineReportDraft {
+  id: string;
+  crop: string;
+  growthStage: string;
+  symptoms: string;
+  description: string;
+  district: string;
+  image: string;
+  savedAt: string;
+}
+
+const OFFLINE_REPORTS_KEY = "dbt_offline_reports";
 
 const cropOptions = ["Cabai merah", "Bawang merah", "Lainnya"] as const;
 
@@ -82,7 +98,139 @@ export default function LaporMasalahPage() {
   // Loading & notification state
   const [step, setStep] = useState<"form" | "loading" | "result">("form");
   const [showNotif, setShowNotif] = useState<boolean>(false);
+
+  // Offline state (FR-15)
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine
+  );
+  const [offlineDrafts, setOfflineDrafts] = useState<OfflineReportDraft[]>(
+    () => {
+      if (typeof window === "undefined") return [];
+      try {
+        const raw = window.localStorage.getItem(OFFLINE_REPORTS_KEY);
+        return raw ? (JSON.parse(raw) as OfflineReportDraft[]) : [];
+      } catch {
+        return [];
+      }
+    }
+  );
+  const [offlineToast, setOfflineToast] = useState<string | null>(null);
+
+  const syncOfflineDrafts = useCallback(async (draftsToSync: OfflineReportDraft[]) => {
+    if (draftsToSync.length === 0) return;
+    const remaining: OfflineReportDraft[] = [];
+    let syncedCount = 0;
+
+    for (const draft of draftsToSync) {
+      try {
+        const res = await fetch("/api/kasus", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: `Laporan ${draft.crop}`,
+            block: "Blok A",
+            crop: draft.crop,
+            district: draft.district,
+            aiPrediction: "Tersimpan offline · Menunggu tinjauan",
+            aiSummary: `Laporan ${draft.crop} (${draft.growthStage}) disimpan offline pada ${draft.savedAt}.`,
+            growthStage: draft.growthStage,
+            symptoms: draft.symptoms || draft.description,
+            image: draft.image,
+          }),
+        });
+        if (res.ok) {
+          syncedCount += 1;
+        } else {
+          remaining.push(draft);
+        }
+      } catch {
+        remaining.push(draft);
+      }
+    }
+
+    setOfflineDrafts(remaining);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          OFFLINE_REPORTS_KEY,
+          JSON.stringify(remaining)
+        );
+      } catch {
+        // Abaikan error storage
+      }
+    }
+    if (syncedCount > 0) {
+      setOfflineToast(
+        `${syncedCount} laporan offline berhasil disinkronkan ke Kasus Saya.`
+      );
+      setTimeout(() => setOfflineToast(null), 4000);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      try {
+        const raw = window.localStorage.getItem(OFFLINE_REPORTS_KEY);
+        const drafts = raw ? (JSON.parse(raw) as OfflineReportDraft[]) : [];
+        if (drafts.length > 0) {
+          void syncOfflineDrafts(drafts);
+        }
+      } catch {
+        // Abaikan
+      }
+    };
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [syncOfflineDrafts]);
+
+  const handleSaveOffline = () => {
+    const cropLabel =
+      selectedCrop === "Lainnya" && customCrop.trim()
+        ? customCrop.trim()
+        : selectedCrop;
+    const draft: OfflineReportDraft = {
+      id: `OFF-${Date.now()}`,
+      crop: cropLabel,
+      growthStage: selectedStage,
+      symptoms: selectedSymptoms.join(", "),
+      description: description.trim(),
+      district: location,
+      image: photos[activePhotoIndex] || defaultPhotos[0],
+      savedAt: new Date().toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    };
+    const nextDrafts = [draft, ...offlineDrafts];
+    setOfflineDrafts(nextDrafts);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          OFFLINE_REPORTS_KEY,
+          JSON.stringify(nextDrafts)
+        );
+      } catch {
+        // Abaikan error storage
+      }
+    }
+    setOfflineToast(
+      "Laporan disimpan secara offline di perangkat. Akan otomatis tersinkron saat internet tersambung."
+    );
+    setTimeout(() => setOfflineToast(null), 4000);
+  };
+
   const handleAnalyze = () => {
+    if (!isOnline) {
+      handleSaveOffline();
+      return;
+    }
     setStep("loading");
   };
 
@@ -530,15 +678,65 @@ export default function LaporMasalahPage() {
             </ol>
           </div>
 
+          {/* Offline & Sync Banner */}
+          {(!isOnline || offlineDrafts.length > 0 || offlineToast) && (
+            <div className="rounded-2xl bg-[#FEF6E7] border border-[#FDE68A] p-4 space-y-2">
+              {!isOnline && (
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#B45309]">
+                  <WifiOff className="w-4 h-4 shrink-0" />
+                  <span>
+                    Perangkat sedang offline. Laporan dapat disimpan lokal terlebih
+                    dahulu.
+                  </span>
+                </div>
+              )}
+              {offlineToast && (
+                <p className="text-xs font-medium text-[#4A6B11]">
+                  {offlineToast}
+                </p>
+              )}
+              {offlineDrafts.length > 0 && (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] font-medium text-[#92400E]">
+                    {offlineDrafts.length} laporan tersimpan offline
+                  </span>
+                  {isOnline && (
+                    <button
+                      type="button"
+                      onClick={() => void syncOfflineDrafts(offlineDrafts)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#FDE68A] text-[11px] font-semibold text-[#92400E] hover:bg-[#FFFBEB] cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Sinkronkan</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Primary Submit CTA */}
-          <button
-            type="button"
-            onClick={handleAnalyze}
-            className="w-full py-3.5 px-6 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2.5 transition cursor-pointer"
-          >
-            <ScanLine className="w-4 h-4" />
-            <span>Analisis dengan AI</span>
-          </button>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={handleAnalyze}
+              className="w-full py-3.5 px-6 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2.5 transition cursor-pointer"
+            >
+              <ScanLine className="w-4 h-4" />
+              <span>
+                {isOnline ? "Analisis dengan AI" : "Simpan laporan offline"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveOffline}
+              className="w-full py-2.5 px-5 rounded-xl bg-white hover:bg-gray-50 border border-[#E6EAE2] text-xs font-semibold text-[#2C3128] inline-flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5 text-[#5E7D16]" />
+              <span>Simpan draft offline</span>
+            </button>
+          </div>
         </aside>
       </div>
     </main>

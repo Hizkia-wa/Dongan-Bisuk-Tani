@@ -80,7 +80,7 @@ export default function HasilAnalisisView({
     },
   ];
 
-    const handleOpenForwardModal = () => {
+    const handleOpenForwardModal = async () => {
         try {
             sessionStorage.setItem(
             "dbt_latest_case",
@@ -94,6 +94,25 @@ export default function HasilAnalisisView({
         } catch {
             // Abaikan jika gagal menulis storage
         }
+        try {
+            await fetch("/api/kasus", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                title: `Laporan ${cropName}`,
+                block: "Blok A",
+                crop: cropName,
+                district: `Kec. ${district}`,
+                aiPrediction: "Antraknosa · 78%",
+                aiSummary: `Dugaan awal pada ${cropName} (78%).`,
+                growthStage,
+                symptoms: "Dilaporkan melalui Smart Farming AI",
+                image: photoUrl,
+              }),
+            });
+        } catch {
+            // Tetap buka modal jika offline
+        }
         setIsSentModalOpen(true);
     };
 
@@ -105,7 +124,7 @@ export default function HasilAnalisisView({
           growthStage={growthStage}
           onBack={() => setShowWhatIf(false)}
           onSelectAndForward={() => {
-            setIsSentModalOpen(true);
+            void handleOpenForwardModal();
           }}
         />
       ) : (
@@ -147,7 +166,9 @@ export default function HasilAnalisisView({
 
               <button
                 type="button"
-                onClick={() => setIsSentModalOpen(true)}
+                onClick={() => {
+                  void handleOpenForwardModal();
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-xs sm:text-[13px] font-semibold shadow-2xs transition cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />

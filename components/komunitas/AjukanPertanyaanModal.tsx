@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { X, ScanLine, Users, Check, Camera, Send } from "lucide-react";
+import { X, ScanLine, Users, Sparkles, Check, Camera, Send } from "lucide-react";
 
-export type QuestionTarget = "ai" | "komunitas";
+export type QuestionTarget = "ai" | "komunitas" | "keduanya";
 export type QuestionCommodity = "Cabai" | "Tomat" | "Bawang merah";
 
 export interface NewQuestionPayload {
@@ -114,7 +114,7 @@ export default function AjukanPertanyaanModal({
               Tanya ke siapa?
             </label>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {/* Pilihan AI */}
               <button
                 type="button"
@@ -187,6 +187,45 @@ export default function AjukanPertanyaanModal({
                 <span
                   className={`w-4 h-4 rounded-full shrink-0 flex items-center justify-center ${
                     target === "komunitas"
+                      ? "bg-[#82B21D]"
+                      : "border border-[#D5DBD0] bg-white"
+                  }`}
+                />
+              </button>
+
+              {/* Pilihan Keduanya */}
+              <button
+                type="button"
+                onClick={() => setTarget("keduanya")}
+                className={`flex items-center justify-between gap-2.5 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                  target === "keduanya"
+                    ? "border-[1.5px] border-[#82B21D] bg-[#F9FBF6]"
+                    : "border-[#E6EAE2] bg-white hover:border-[#D4DEC6]"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      target === "keduanya"
+                        ? "bg-[#82B21D] text-white"
+                        : "bg-[#EEF4E4] text-[#4A6B11]"
+                    }`}
+                  >
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-[13px] font-bold text-[#1A1D18]">
+                      Keduanya
+                    </p>
+                    <p className="text-[11px] text-[#636B5D] truncate">
+                      AI &amp; komunitas
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`w-4 h-4 rounded-full shrink-0 flex items-center justify-center ${
+                    target === "keduanya"
                       ? "bg-[#82B21D]"
                       : "border border-[#D5DBD0] bg-white"
                   }`}

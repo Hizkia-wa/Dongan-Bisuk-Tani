@@ -1,14 +1,12 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import NotifikasiPopover from "@/components/shared/NotifikasiPopover";
 import {
-  COMMUNITY_STORAGE_KEY,
   initialDiscussions,
   type DiscussionItem,
-  type DiscussionReply,
 } from "@/features/komunitas/data";
 import {
   ArrowLeft,
@@ -23,37 +21,48 @@ import {
   ThumbsUp,
 } from "lucide-react";
 
-function loadDiscussionById(id: string): DiscussionItem {
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.localStorage.getItem(COMMUNITY_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as DiscussionItem[];
-        const foundStored = parsed.find((d) => d.id === id);
-        if (foundStored) return foundStored;
-      }
-    } catch {
-      // Abaikan error parsing storage
-    }
-  }
-
-  return (
-    initialDiscussions.find((d) => d.id === id) || initialDiscussions[0]
-  );
-}
-
 export default function DetailDiskusiPage() {
   const params = useParams<{ id: string }>();
   const discussionId = decodeURIComponent(params?.id || "DISC-01");
   const replyInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [discussion, setDiscussion] = useState<DiscussionItem>(() =>
-    loadDiscussionById(discussionId)
+  const [discussion, setDiscussion] = useState<DiscussionItem>(
+    () =>
+      initialDiscussions.find((d) => d.id === discussionId) ||
+      initialDiscussions[0]
   );
   const [helpfulIds, setHelpfulIds] = useState<Record<string, boolean>>({});
   const [ratedIds, setRatedIds] = useState<Record<string, boolean>>({});
+  const [ratingTarget, setRatingTarget] = useState<{
+    id: string;
+    author: string;
+  } | null>(null);
+  const [ratingScore, setRatingScore] = useState<number>(4);
+  const [ratingTags, setRatingTags] = useState<string[]>([
+    "Sudah saya coba",
+    "Hasilnya terlihat",
+  ]);
+  const [ratingNote, setRatingNote] = useState<string>(
+    "Daun baru tumbuh normal setelah 10 hari."
+  );
   const [replyText, setReplyText] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/komunitas/${encodeURIComponent(discussionId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        setDiscussion(json.data as DiscussionItem);
+      })
+      .catch(() => {
+        // Abaikan jika gagal fetch
+      });
+    return () => {
+      active = false;
+    };
+  }, [discussionId]);
 
   const aiReplies = discussion.replies.filter((r) => r.isAi);
   const selectedReplies = discussion.replies.filter(
@@ -67,12 +76,44 @@ export default function DetailDiskusiPage() {
     .filter((d) => d.id !== discussion.id)
     .slice(0, 2);
 
-  const handleToggleHelpful = (replyId: string) => {
-    setHelpfulIds((prev) => ({ ...prev, [replyId]: !prev[replyId] }));
+  const handleToggleHelpful = async (replyId: string) => {
+    const nextHelpful = !helpfulIds[replyId];
+    setHelpfulIds((prev) => ({ ...prev, [replyId]: nextHelpful }));
+
+    try {
+      const res = await fetch(
+        `/api/komunitas/${encodeURIComponent(discussion.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            replyId,
+            delta: nextHelpful ? 1 : -1,
+          }),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setDiscussion(json.data as DiscussionItem);
+        }
+      }
+    } catch {
+      // Abaikan jika gagal
+    }
   };
 
-  const handleToggleRate = (replyId: string) => {
-    setRatedIds((prev) => ({ ...prev, [replyId]: !prev[replyId] }));
+  const toggleRatingTag = (tag: string) => {
+    setRatingTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleSubmitRating = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ratingTarget) return;
+    setRatedIds((prev) => ({ ...prev, [ratingTarget.id]: true }));
+    setRatingTarget(null);
   };
 
   const handleShare = async () => {
@@ -87,51 +128,30 @@ export default function DetailDiskusiPage() {
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const handleSendReply = (e: React.FormEvent) => {
+  const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyText.trim()) return;
 
-    const newReply: DiscussionReply = {
-      id: `REP-${Date.now()}`,
-      author: "Febri Silaen",
-      initials: "FS",
-      district: "Kec. Berastagi",
-      helpfulCount: 0,
-      timeAgo: "Baru saja",
-      content: replyText.trim(),
-    };
-
-    const updated: DiscussionItem = {
-      ...discussion,
-      answerCount: discussion.answerCount + 1,
-      status:
-        discussion.status === "unanswered" ? "ai_answered" : discussion.status,
-      statusLabel:
-        discussion.status === "unanswered"
-          ? "Sudah dijawab"
-          : discussion.statusLabel,
-      replies: [...discussion.replies, newReply],
-    };
-
-    setDiscussion(updated);
+    const text = replyText.trim();
     setReplyText("");
 
-    if (typeof window !== "undefined") {
-      try {
-        const raw = window.localStorage.getItem(COMMUNITY_STORAGE_KEY);
-        const existing: DiscussionItem[] = raw
-          ? (JSON.parse(raw) as DiscussionItem[])
-          : initialDiscussions;
-        const merged = existing.some((d) => d.id === updated.id)
-          ? existing.map((d) => (d.id === updated.id ? updated : d))
-          : [updated, ...existing];
-        window.localStorage.setItem(
-          COMMUNITY_STORAGE_KEY,
-          JSON.stringify(merged)
-        );
-      } catch {
-        // Abaikan error storage
+    try {
+      const res = await fetch(
+        `/api/komunitas/${encodeURIComponent(discussion.id)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: text }),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setDiscussion(json.data as DiscussionItem);
+        }
       }
+    } catch {
+      // Abaikan jika gagal
     }
   };
 
@@ -276,7 +296,7 @@ export default function DetailDiskusiPage() {
           {selectedReplies.map((rep) => {
             const isHelpful = Boolean(helpfulIds[rep.id]);
             const isRated = Boolean(ratedIds[rep.id]);
-            const count = (rep.helpfulCount ?? 0) + (isHelpful ? 1 : 0);
+            const count = rep.helpfulCount ?? 0;
 
             return (
               <div
@@ -354,7 +374,9 @@ export default function DetailDiskusiPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleToggleRate(rep.id)}
+                    onClick={() =>
+                      setRatingTarget({ id: rep.id, author: rep.author })
+                    }
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-semibold shrink-0 transition cursor-pointer ${
                       isRated
                         ? "bg-[#82B21D] border-[#82B21D] text-white"
@@ -374,7 +396,7 @@ export default function DetailDiskusiPage() {
           {/* 4. Balasan Komunitas Lainnya */}
           {otherReplies.map((rep) => {
             const isHelpful = Boolean(helpfulIds[rep.id]);
-            const count = (rep.helpfulCount ?? 0) + (isHelpful ? 1 : 0);
+            const count = rep.helpfulCount ?? 0;
 
             return (
               <div
@@ -423,6 +445,30 @@ export default function DetailDiskusiPage() {
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>Balas</span>
+                  </button>
+                </div>
+
+                {/* Rating prompt */}
+                <div className="mt-4 pt-3.5 border-t border-[#E6EEDB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-[11px] text-[#636B5D] leading-relaxed">
+                    Sudah mencoba saran ini? Nilaimu ikut menentukan siapa yang
+                    dipercaya menjadi penyuluh.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRatingTarget({ id: rep.id, author: rep.author })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-semibold shrink-0 transition cursor-pointer ${
+                      isRated
+                        ? "bg-[#82B21D] border-[#82B21D] text-white"
+                        : "bg-white border-[#E2E8D8] text-[#1A1D18] hover:border-[#82B21D]"
+                    }`}
+                  >
+                    <Star
+                      className={`w-3.5 h-3.5 ${isRated ? "fill-current" : ""}`}
+                    />
+                    <span>{isRated ? "Sudah dinilai" : "Beri nilai"}</span>
                   </button>
                 </div>
               </div>
@@ -512,6 +558,115 @@ export default function DetailDiskusiPage() {
           </div>
         </aside>
       </div>
+
+      {/* Modal Beri Penilaian */}
+      {ratingTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setRatingTarget(null)}
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[420px] rounded-[28px] bg-white p-6 sm:p-7 shadow-2xl"
+          >
+            <h2 className="text-lg font-bold text-[#1A1D18] text-center">
+              Seberapa membantu jawaban {ratingTarget.author}?
+            </h2>
+            <p className="text-xs text-[#636B5D] text-center mt-1.5 leading-relaxed">
+              Nilaimu ikut menentukan siapa yang dipercaya menjadi penyuluh di
+              komunitas.
+            </p>
+
+            <form onSubmit={handleSubmitRating} className="mt-5">
+              {/* 5 Bintang */}
+              <div className="flex items-center justify-center gap-2">
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const active = star <= ratingScore;
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRatingScore(star)}
+                      aria-label={`Beri ${star} bintang`}
+                      className="p-1 cursor-pointer transition-transform hover:scale-110"
+                    >
+                      <Star
+                        className={`w-7 h-7 ${
+                          active
+                            ? "text-[#D97706] fill-[#D97706]"
+                            : "text-[#D5DBD0]"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs font-semibold text-[#1A1D18] text-center mt-2">
+                Membantu · {ratingScore} dari 5
+              </p>
+
+              {/* Tag Status */}
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                {[
+                  "Sudah saya coba",
+                  "Hasilnya terlihat",
+                  "Belum sempat dicoba",
+                ].map((tag) => {
+                  const selected = ratingTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleRatingTag(tag)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                        selected
+                          ? "bg-[#82B21D] border-[#82B21D] text-white"
+                          : "bg-white border-[#E2E8D8] text-[#2C3128] hover:border-[#82B21D]"
+                      }`}
+                    >
+                      {selected && <Check className="w-3 h-3" />}
+                      <span>{tag}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Catatan Opsional */}
+              <div className="mt-4">
+                <label className="block text-[11px] font-medium text-[#636B5D] mb-1">
+                  Catatan (opsional)
+                </label>
+                <input
+                  type="text"
+                  value={ratingNote}
+                  onChange={(e) => setRatingNote(e.target.value)}
+                  placeholder="Tulis pengalamanmu mencoba saran ini..."
+                  className="w-full rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white px-3.5 py-2.5 text-xs text-[#1A1D18] focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full mt-4 py-3 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Kirim penilaian</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setRatingTarget(null)}
+                className="w-full mt-2 py-2 text-xs font-medium text-[#636B5D] hover:text-[#1A1D18] cursor-pointer"
+              >
+                Nanti saja
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

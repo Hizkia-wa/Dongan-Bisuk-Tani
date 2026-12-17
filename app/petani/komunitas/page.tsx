@@ -5,13 +5,12 @@ import AjukanPertanyaanModal, {
   type NewQuestionPayload,
 } from "@/components/komunitas/AjukanPertanyaanModal";
 import {
-  COMMUNITY_STORAGE_KEY,
   initialDiscussions,
   type DiscussionItem,
   type FilterPill,
 } from "@/features/komunitas/data";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -54,20 +53,8 @@ const localAdvisors = [
 ];
 
 export default function PetaniKomunitasPage() {
-  const [discussions, setDiscussions] = useState<DiscussionItem[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = window.localStorage.getItem(COMMUNITY_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as DiscussionItem[];
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {
-        // Abaikan error parsing storage
-      }
-    }
-    return initialDiscussions;
-  });
+  const [discussions, setDiscussions] =
+    useState<DiscussionItem[]>(initialDiscussions);
   const [activeFilter, setActiveFilter] = useState<FilterPill>(() => {
     if (typeof window === "undefined") return "Semua";
     const filterParam = new URLSearchParams(window.location.search).get(
@@ -82,6 +69,22 @@ export default function PetaniKomunitasPage() {
   // Modal Ajukan Pertanyaan
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/komunitas")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        setDiscussions(json.data as DiscussionItem[]);
+      })
+      .catch(() => {
+        // Pertahankan data awal jika gagal fetch
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const filteredDiscussions = discussions.filter((item) => {
     if (activeFilter === "Semua") return true;
     if (activeFilter === "Belum terjawab") return item.status === "unanswered";
@@ -92,51 +95,25 @@ export default function PetaniKomunitasPage() {
     );
   });
 
-    const handleCreateQuestion = (payload: NewQuestionPayload) => {
-    const isAiTarget = payload.target === "ai";
-
-    const created: DiscussionItem = {
-        id: `DISC-0${discussions.length + 1}`,
-        initials: payload.showName ? "FS" : "PB",
-        author: payload.showName ? "Febri Silaen" : "Petani Kec. Berastagi",
-        district: "Kec. Berastagi",
-        timeAgo: "Baru saja",
-        title: payload.title,
-        excerpt:
-        payload.detail ||
-        "Mohon saran dari rekan petani dan penyuluh di sekitar Berastagi.",
-        commodity: payload.commodity,
-        tags: [payload.commodity, isAiTarget ? "Analisis AI" : "Tanya Jawab"],
-        answerCount: isAiTarget ? 1 : 0,
-        status: isAiTarget ? "ai_answered" : "unanswered",
-        statusLabel: isAiTarget ? "Dijawab AI" : "Belum terjawab",
-        replies: isAiTarget
-        ? [
-            {
-                id: `REP-${Date.now()}`,
-                author: "Analisis Awal AI",
-                isAi: true,
-                timeAgo: "Baru saja",
-                content: `Berdasarkan gejala pada ${payload.commodity.toLowerCase()} yang dijelaskan, periksa kelembapan sekitar pangkal batang dan bagian bawah daun. Ini analisis awal—penyuluh setempat dapat memvalidasi penanganan lebih lanjut.`,
-            },
-            ]
-        : [],
-    };
-
-    const updatedDiscussions = [created, ...discussions];
-    setDiscussions(updatedDiscussions);
-    setActiveFilter("Semua");
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(
-          COMMUNITY_STORAGE_KEY,
-          JSON.stringify(updatedDiscussions)
-        );
-      } catch {
-        // Abaikan error storage
+  const handleCreateQuestion = async (payload: NewQuestionPayload) => {
+    try {
+      const res = await fetch("/api/komunitas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setDiscussions((prev) => [json.data as DiscussionItem, ...prev]);
+          setActiveFilter("Semua");
+          return;
+        }
       }
+    } catch {
+      // Fallback jika gagal
     }
-    };
+  };
 
   return (
     <main className="max-w-[1140px] mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-9">

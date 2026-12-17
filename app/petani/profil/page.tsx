@@ -53,7 +53,38 @@ const initialLahans: LahanItem[] = [
   },
 ];
 
+interface ProfileInfo {
+  name: string;
+  location: string;
+  phone: string;
+  email: string;
+}
+
+const DEFAULT_PROFILE: ProfileInfo = {
+  name: "Febri Silaen",
+  location: "Kec. Berastagi, Kab. Karo",
+  phone: "0812 6543 2109",
+  email: "febri.silaen@email.com",
+};
+
+const PROFILE_STORAGE_KEY = "dbt_petani_profile";
+
 export default function PetaniProfilPage() {
+  const [profile, setProfile] = useState<ProfileInfo>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+        if (raw) return { ...DEFAULT_PROFILE, ...(JSON.parse(raw) as Partial<ProfileInfo>) };
+      } catch {
+        // Abaikan error storage
+      }
+    }
+    return DEFAULT_PROFILE;
+  });
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [draftProfile, setDraftProfile] = useState<ProfileInfo>(profile);
+  const [profileSavedToast, setProfileSavedToast] = useState(false);
+
   const [lahans, setLahans] = useState<LahanItem[]>(initialLahans);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsToast, setSettingsToast] = useState(false);
@@ -87,6 +118,35 @@ export default function PetaniProfilPage() {
     setIsAddLahanOpen(false);
   };
 
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftProfile.name.trim()) return;
+    const updated: ProfileInfo = {
+      name: draftProfile.name.trim(),
+      location: draftProfile.location.trim() || DEFAULT_PROFILE.location,
+      phone: draftProfile.phone.trim() || DEFAULT_PROFILE.phone,
+      email: draftProfile.email.trim() || DEFAULT_PROFILE.email,
+    };
+    setProfile(updated);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Abaikan error storage
+      }
+    }
+    setIsEditProfileOpen(false);
+    setProfileSavedToast(true);
+    setTimeout(() => setProfileSavedToast(false), 3000);
+  };
+
+  const initials = profile.name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase() || "")
+    .join("");
+
   return (
     <main className="max-w-[1140px] mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-9">
       {/* =====================================================================
@@ -118,9 +178,11 @@ export default function PetaniProfilPage() {
         </div>
       </div>
 
-      {settingsToast && (
+      {(settingsToast || profileSavedToast) && (
         <p className="mt-3 text-xs font-semibold text-[#4A6B11]">
-          Pengaturan peringatan dan notifikasi berhasil disimpan.
+          {profileSavedToast
+            ? "Informasi profil pribadi berhasil diperbarui."
+            : "Pengaturan peringatan dan notifikasi berhasil disimpan."}
         </p>
       )}
 
@@ -132,15 +194,28 @@ export default function PetaniProfilPage() {
         <div className="lg:col-span-4 space-y-4">
           {/* Green Profile Card */}
           <div className="rounded-[24px] bg-[#648519] text-white p-6">
-            <div className="w-14 h-14 rounded-full bg-[#EEF4E4] text-[#35530E] text-base font-bold flex items-center justify-center">
-              FS
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-14 h-14 rounded-full bg-[#EEF4E4] text-[#35530E] text-base font-bold flex items-center justify-center">
+                {initials || "FS"}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftProfile(profile);
+                  setIsEditProfileOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit profil</span>
+              </button>
             </div>
 
             <h2 className="text-xl font-bold tracking-tight mt-4">
-              Febri Silaen
+              {profile.name}
             </h2>
             <p className="text-xs text-white/85 mt-1">
-              Petani · Kec. Berastagi, Kab. Karo
+              Petani · {profile.location}
             </p>
 
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#1A1D18] text-[11px] font-semibold mt-3.5">
@@ -176,12 +251,12 @@ export default function PetaniProfilPage() {
             <div className="mt-5 pt-4 border-t border-white/15 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-white/75">Nomor HP</span>
-                <span className="font-semibold">0812 6543 2109</span>
+                <span className="font-semibold">{profile.phone}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-white/75">Email</span>
                 <span className="font-semibold truncate">
-                  febri.silaen@email.com
+                  {profile.email}
                 </span>
               </div>
             </div>
@@ -189,7 +264,7 @@ export default function PetaniProfilPage() {
 
           {/* Card: Jalur menjadi Penyuluh */}
           <Link
-            href="/petani/komunitas"
+            href="/petani/jalur-penyuluh"
             className="block rounded-2xl bg-white border border-[#E6EAE2] hover:border-[#D4DEC6] p-5 transition group"
           >
             <div className="flex items-start justify-between gap-3">
@@ -453,6 +528,121 @@ export default function PetaniProfilPage() {
               >
                 Simpan lahan
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit Profil */}
+      {isEditProfileOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setIsEditProfileOpen(false)}
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[440px] rounded-3xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[#1A1D18]">
+                Perbarui informasi profil
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsEditProfileOpen(false)}
+                className="p-1.5 rounded-xl text-[#7A8274] hover:text-[#1A1D18] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProfile} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-[#1A1D18] mb-1.5">
+                  Nama lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={draftProfile.name}
+                  onChange={(e) =>
+                    setDraftProfile((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                  className="w-full rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white px-3.5 py-2.5 text-xs text-[#1A1D18] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1A1D18] mb-1.5">
+                  Lokasi kebun / kecamatan
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={draftProfile.location}
+                  onChange={(e) =>
+                    setDraftProfile((prev) => ({
+                      ...prev,
+                      location: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white px-3.5 py-2.5 text-xs text-[#1A1D18] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1A1D18] mb-1.5">
+                  Nomor HP
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={draftProfile.phone}
+                  onChange={(e) =>
+                    setDraftProfile((prev) => ({
+                      ...prev,
+                      phone: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white px-3.5 py-2.5 text-xs text-[#1A1D18] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1A1D18] mb-1.5">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={draftProfile.email}
+                  onChange={(e) =>
+                    setDraftProfile((prev) => ({
+                      ...prev,
+                      email: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl bg-[#F8F9F7] border border-[#E6EAE2] focus:border-[#82B21D] focus:bg-white px-3.5 py-2.5 text-xs text-[#1A1D18] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditProfileOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-[#E6EAE2] text-xs font-semibold text-[#1A1D18] hover:bg-gray-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#82B21D] hover:bg-[#739F18] text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  Simpan profil
+                </button>
+              </div>
             </form>
           </div>
         </div>

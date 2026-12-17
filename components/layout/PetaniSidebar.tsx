@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -9,6 +9,7 @@ import {
   BookOpen,
   Camera,
   ChevronRight,
+  ClipboardCheck,
   FileText,
   Home,
   Layers,
@@ -16,8 +17,11 @@ import {
   PanelLeftOpen,
   Radar,
   Settings,
+  ShieldCheck,
   Users,
 } from "lucide-react";
+
+export const PENYULUH_STORAGE_KEY = "dbt_penyuluh_verified";
 
 const petaniMenus = [
   {
@@ -59,16 +63,50 @@ const petaniMenus = [
   },
 ];
 
+const penyuluhMenus = [
+  {
+    label: "Antrean tinjauan",
+    href: "/petani/penyuluh",
+    icon: ClipboardCheck,
+  },
+  {
+    label: "Tinjau kasus",
+    href: "/petani/penyuluh/tinjau",
+    icon: ShieldCheck,
+  },
+];
+
 export default function PetaniSidebar() {
   const pathname = usePathname();
   // Desktop (lg+): default terbuka (true); Mobile/Tablet (<lg): default tertutup (false)
   const [desktopExpanded, setDesktopExpanded] = useState(true);
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [isPenyuluhVerified, setIsPenyuluhVerified] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(PENYULUH_STORAGE_KEY) === "true";
+  });
 
-  const isMenuActive = (item: (typeof petaniMenus)[number]) => {
+  useEffect(() => {
+    const syncPenyuluh = () => {
+      setIsPenyuluhVerified(
+        window.localStorage.getItem(PENYULUH_STORAGE_KEY) === "true"
+      );
+    };
+    window.addEventListener("dbt-penyuluh-change", syncPenyuluh);
+    window.addEventListener("storage", syncPenyuluh);
+    return () => {
+      window.removeEventListener("dbt-penyuluh-change", syncPenyuluh);
+      window.removeEventListener("storage", syncPenyuluh);
+    };
+  }, []);
+
+  const isMenuActive = (item: { href: string; matchPrefix?: string }) => {
     const prefix = item.matchPrefix || item.href;
     if (item.href === "/petani/beranda") {
       return pathname === "/petani/beranda" || pathname === "/petani";
+    }
+    if (item.href === "/petani/penyuluh") {
+      return pathname === "/petani/penyuluh";
     }
     return pathname.startsWith(prefix);
   };
@@ -86,10 +124,8 @@ export default function PetaniSidebar() {
             expanded ? "justify-between" : "justify-center"
           } gap-2 px-1 py-1.5`}
         >
-          <Link
-            href="/"
-            onClick={onNavigate}
-            className="flex items-center gap-3 min-w-0"
+          <div
+            className="flex items-center gap-3 min-w-0 select-none"
             title="Dongan Bisuk Tani"
           >
             <div className="w-9 h-9 rounded-xl bg-[#F4F7EE] border border-[#DCE5CE] overflow-hidden flex items-center justify-center p-1 shrink-0">
@@ -106,10 +142,14 @@ export default function PetaniSidebar() {
                 <p className="text-[14px] font-bold tracking-tight text-[#1A1D18] leading-tight truncate">
                   Dongan Bisuk Tani
                 </p>
-                <p className="text-[11px] text-[#636B5D] mt-0.5">Petani</p>
+                <p className="text-[11px] text-[#636B5D] mt-0.5">
+                  {pathname.startsWith("/petani/penyuluh")
+                    ? "Mode penyuluh"
+                    : "Petani"}
+                </p>
               </div>
             )}
-          </Link>
+          </div>
 
           {expanded && (
             <button
@@ -168,6 +208,43 @@ export default function PetaniSidebar() {
               );
             })}
           </nav>
+
+          {(isPenyuluhVerified || pathname.startsWith("/petani/penyuluh")) && (
+            <div className="mt-5 pt-4 border-t border-[#F1F3EE]">
+              {expanded && (
+                <p className="px-3 text-[10px] font-semibold tracking-wider uppercase text-[#8C9486]">
+                  PENYULUH
+                </p>
+              )}
+              <nav className="mt-2 space-y-1">
+                {penyuluhMenus.map((item) => {
+                  const IconComponent = item.icon;
+                  const active = isMenuActive(item);
+
+                  return (
+                    <Link
+                      key={item.label}
+                      href={item.href}
+                      onClick={onNavigate}
+                      title={!expanded ? item.label : undefined}
+                      className={`flex items-center ${
+                        expanded ? "gap-3 px-3.5" : "justify-center px-2.5"
+                      } py-2.5 rounded-xl text-[13px] transition ${
+                        active
+                          ? "bg-[#82B21D] text-white font-semibold shadow-2xs"
+                          : "text-[#2C3128] hover:bg-[#F4F7EE] font-medium"
+                      }`}
+                    >
+                      <IconComponent className="w-4 h-4 shrink-0" />
+                      {expanded && (
+                        <span className="truncate">{item.label}</span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          )}
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -122,7 +122,23 @@ export default function PetaniFeedPage() {
   // Modal Lihat Toko Mitra
   const [isStoreModalOpen, setIsStoreModalOpen] = useState(false);
 
-  const toggleLike = (postId: string) => {
+  useEffect(() => {
+    let active = true;
+    fetch("/api/feed")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        setPosts(json.data as FeedPost[]);
+      })
+      .catch(() => {
+        // Pertahankan data awal jika fetch gagal
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleLike = async (postId: string) => {
     setPosts((prev) =>
       prev.map((post) => {
         if (post.id !== postId) return post;
@@ -134,6 +150,14 @@ export default function PetaniFeedPage() {
         };
       })
     );
+
+    try {
+      await fetch(`/api/feed/${encodeURIComponent(postId)}`, {
+        method: "PATCH",
+      });
+    } catch {
+      // Abaikan jika offline
+    }
   };
 
   const handleShareLink = (postId: string) => {
@@ -141,52 +165,69 @@ export default function PetaniFeedPage() {
     setTimeout(() => setCopiedPostId(null), 2200);
   };
 
-  const handleCreatePost = (e: React.FormEvent) => {
+  const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!storyText.trim()) return;
 
-    const newPost: FeedPost = {
-      id: `POST-0${posts.length + 1}`,
-      initials: "FS",
-      avatarBg: "bg-[#EEF4E4]",
-      avatarText: "text-[#35530E]",
-      author: "Febri Silaen",
-      subtitle: `${storyLocation} · Baru saja`,
-      content: storyText.trim(),
-      likes: 1,
-      isLiked: true,
-      comments: [],
-    };
-
-    setPosts([newPost, ...posts]);
-    setStoryText("");
-    setIsShareModalOpen(false);
+    try {
+      const res = await fetch("/api/feed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: storyText.trim(),
+          location: storyLocation,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setPosts((prev) => [json.data as FeedPost, ...prev]);
+          setStoryText("");
+          setIsShareModalOpen(false);
+          return;
+        }
+      }
+    } catch {
+      // Fallback jika gagal
+    }
   };
 
-  const handleAddComment = (e: React.FormEvent) => {
+  const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeCommentPost || !commentInput.trim()) return;
 
-    const newComment: FeedComment = {
-      id: `COM-${Date.now()}`,
-      author: "Febri Silaen",
-      role: "Petani · Berastagi",
-      timeAgo: "Baru saja",
-      text: commentInput.trim(),
-    };
-
-    const updated = posts.map((post) => {
-      if (post.id !== activeCommentPost.id) return post;
-      const updatedPost: FeedPost = {
-        ...post,
-        comments: [...post.comments, newComment],
-      };
-      setActiveCommentPost(updatedPost);
-      return updatedPost;
-    });
-
-    setPosts(updated);
+    const text = commentInput.trim();
     setCommentInput("");
+
+    try {
+      const res = await fetch(
+        `/api/feed/${encodeURIComponent(activeCommentPost.id)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          const newComment = json.data as FeedComment;
+          const updated = posts.map((post) => {
+            if (post.id !== activeCommentPost.id) return post;
+            const updatedPost: FeedPost = {
+              ...post,
+              comments: [...post.comments, newComment],
+            };
+            setActiveCommentPost(updatedPost);
+            return updatedPost;
+          });
+          setPosts(updated);
+          return;
+        }
+      }
+    } catch {
+      // Abaikan jika gagal
+    }
   };
 
   return (

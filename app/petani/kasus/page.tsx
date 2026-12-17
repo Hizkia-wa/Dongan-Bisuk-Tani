@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -20,13 +20,14 @@ type CaseTab = "aktif" | "selesai" | "semua";
 interface FarmerCase {
   id: string;
   title: string;
-  block: "Blok A" | "Blok B";
+  block: string;
   crop: string;
   aiPrediction: string;
   category: "aktif" | "selesai";
   statusType: "waiting" | "verified" | "action_needed" | "completed";
   statusLabel: string;
-  updatedAt: string;
+  updatedAt?: string;
+  updatedAtLabel?: string;
   image: string;
 }
 
@@ -142,16 +143,37 @@ const blockOptions = ["Semua lahan", "Blok A", "Blok B"] as const;
 
 export default function KasusSayaPage() {
   const router = useRouter();
+  const [cases, setCases] = useState<FarmerCase[]>(allCases);
   const [activeTab, setActiveTab] = useState<CaseTab>("aktif");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBlock, setSelectedBlock] =
     useState<(typeof blockOptions)[number]>("Semua lahan");
   const [showBlockMenu, setShowBlockMenu] = useState(false);
 
-  const activeCount = allCases.filter((c) => c.category === "aktif").length;
-  const completedCount = allCases.filter((c) => c.category === "selesai").length;
+  useEffect(() => {
+    let active = true;
+    fetch("/api/kasus")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        const rows = (json.data as FarmerCase[]).map((r) => ({
+          ...r,
+          updatedAt: r.updatedAtLabel || r.updatedAt || "Hari ini",
+        }));
+        setCases(rows);
+      })
+      .catch(() => {
+        // Pertahankan data awal jika fetch gagal
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const filteredCases = allCases.filter((item) => {
+  const activeCount = cases.filter((c) => c.category === "aktif").length;
+  const completedCount = cases.filter((c) => c.category === "selesai").length;
+
+  const filteredCases = cases.filter((item) => {
     const matchesTab =
       activeTab === "semua" ? true : item.category === activeTab;
     const matchesBlock =

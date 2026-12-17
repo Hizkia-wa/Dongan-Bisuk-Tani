@@ -2,7 +2,7 @@ import "server-only";
 import bcrypt from "bcryptjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { initialUsersData } from "@/data/users-data.js";
+import { initialUsersData } from "@/data/users-data";
 import type { Role } from "./constants";
 
 const USERS_DB_FILE = join(process.cwd(), "data", "users-db.json");

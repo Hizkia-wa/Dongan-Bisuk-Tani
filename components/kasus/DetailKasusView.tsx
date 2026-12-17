@@ -85,19 +85,39 @@ export default function DetailKasusView({ initialData }: DetailKasusViewProps) {
     setIsAskModalOpen(false);
   };
 
-  const handleSaveTreatmentDrawer = (data: TreatmentSubmission) => {
+  const handleSaveTreatmentDrawer = async (data: TreatmentSubmission) => {
     const actionsSummary =
       data.actions.length > 0 ? data.actions.join(", ") : "Penanganan dilakukan";
     const noteSuffix = data.communityNote ? ` — "${data.communityNote}"` : "";
+    const treatmentNote = `${actionsSummary} (Hasil: ${data.outcome})${noteSuffix}`;
 
     setCaseData((prev) => ({
       ...prev,
       status: "Selesai",
       sharedToCommunity: data.shareToCommunity,
       treatmentTime: data.date || "Baru saja",
-      treatmentNote: `${actionsSummary} (Hasil: ${data.outcome})${noteSuffix}`,
+      treatmentNote,
     }));
     setIsTreatmentModalOpen(false);
+
+    try {
+      await fetch(`/api/kasus/${encodeURIComponent(caseData.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "selesai",
+          statusType: "completed",
+          statusLabel: data.shareToCommunity
+            ? "Selesai · Dibagikan"
+            : "Selesai",
+          sharedToCommunity: data.shareToCommunity,
+          updatedAtLabel: "Baru saja",
+          treatmentResult: treatmentNote,
+        }),
+      });
+    } catch {
+      // Tetap lanjut jika offline
+    }
   };
 
   return (
