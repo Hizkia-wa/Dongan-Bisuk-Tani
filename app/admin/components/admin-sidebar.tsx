@@ -63,7 +63,7 @@ export default function AdminSidebar({
     } catch {
       // Abaikan error saat logout
     }
-    router.push("/masuk");
+    router.push("/masuk/admin");
     router.refresh();
   }
 

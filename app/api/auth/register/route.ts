@@ -10,7 +10,7 @@ import {
 } from "@/lib/users-db";
 import { registerSchema } from "@/lib/validation";
 
-// Pendaftaran publik mendukung akun petani dan mitra usaha (peran penyuluh/admin diatur admin).
+// Pendaftaran publik mendukung akun petani, mitra usaha, dan admin.
 export const POST = handle(async (req: Request) => {
   rateLimit(`register:${clientIp(req)}`, 10, 60 * 60 * 1000);
   const data = await readJson(req, registerSchema);
@@ -37,7 +37,11 @@ export const POST = handle(async (req: Request) => {
 
   await createSession(created.id, created.role, true);
   const redirectTo =
-    created.role === "mitra" ? HOME_BY_ROLE.mitra : "/pengaturan-awal";
+    created.role === "admin"
+      ? HOME_BY_ROLE.admin
+      : created.role === "mitra"
+        ? HOME_BY_ROLE.mitra
+        : "/pengaturan-awal";
 
   return Response.json(
     {

@@ -16,12 +16,13 @@ export async function proxy(request: NextRequest) {
   if (!area) return NextResponse.next();
 
   const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
+  const loginPath = area.prefix === "/admin" ? "/masuk/admin" : "/masuk";
   if (!session) {
-    const url = new URL("/masuk", request.url);
+    const url = new URL(loginPath, request.url);
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
-  if (!area.roles.includes(session.role)) return NextResponse.redirect(new URL("/masuk", request.url));
+  if (!area.roles.includes(session.role)) return NextResponse.redirect(new URL(loginPath, request.url));
   return NextResponse.next();
 }
 

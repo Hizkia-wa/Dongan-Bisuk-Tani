@@ -1,14 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Lock, MessageSquare, Settings, ShieldCheck, Smartphone, Sparkles, Store } from "lucide-react";
+import {
+  Lock,
+  MessageSquare,
+  Settings,
+  ShieldCheck,
+  Smartphone,
+  Store,
+} from "lucide-react";
 
 const roles = [
   { id: "petani", label: "Petani & Penyuluh", demoEmail: "petani@dongan.test" },
   { id: "mitra", label: "Mitra Usaha", demoEmail: "mitra@dongan.test" },
+  { id: "admin", label: "Admin", demoEmail: "admin@dongan.test" },
 ] as const;
+
+type RoleTabId = (typeof roles)[number]["id"];
 
 const field =
   "mt-2 flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-neutral-400 focus-within:border-[#93bf24]";
@@ -17,14 +27,29 @@ const input =
 
 export default function LoginForm() {
   const router = useRouter();
-  const [role, setRole] = useState<(typeof roles)[number]>(roles[0]);
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role");
+  const nextParam = searchParams.get("next");
+
+  const defaultRoleIndex =
+    roleParam === "admin" || nextParam?.startsWith("/admin")
+      ? 2
+      : roleParam === "mitra" || nextParam?.startsWith("/mitra")
+        ? 1
+        : 0;
+
+  const [selectedRoleId, setSelectedRoleId] = useState<RoleTabId>(
+    roles[defaultRoleIndex].id,
+  );
   const [identitas, setIdentitas] = useState("");
   const [sandi, setSandi] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const role = roles.find((r) => r.id === selectedRoleId) ?? roles[0];
+
   function fillDemoAccount(targetRole: (typeof roles)[number]) {
-    setRole(targetRole);
+    setSelectedRoleId(targetRole.id);
     setIdentitas(targetRole.demoEmail);
     setSandi("Password123");
     setError("");
@@ -51,11 +76,10 @@ export default function LoginForm() {
         setError(data.error ?? "Gagal masuk. Coba lagi.");
         return;
       }
-      const next = new URLSearchParams(window.location.search).get("next");
       // hanya izinkan redirect ke path internal
       router.push(
-        next && next.startsWith("/") && !next.startsWith("//")
-          ? next
+        nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+          ? nextParam
           : data.redirectTo,
       );
       router.refresh();
@@ -67,7 +91,7 @@ export default function LoginForm() {
   }
 
   async function handleQuickPrototypeLogin(
-    targetMode: "penyuluh" | "mitra" | "admin"
+    targetMode: "penyuluh" | "mitra" | "admin",
   ) {
     setError("");
     setLoading(true);
@@ -117,15 +141,17 @@ export default function LoginForm() {
         Masuk dengan nomor HP atau email yang terdaftar.
       </p>
 
-      <div className="mt-5 grid grid-cols-2 rounded-xl bg-neutral-100 p-1 text-xs font-medium">
+      <div className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-neutral-100 p-1 text-xs font-medium">
         {roles.map((r) => (
           <button
             key={r.id}
             type="button"
             aria-pressed={role.id === r.id}
-            onClick={() => setRole(r)}
-            className={`rounded-lg py-2 transition cursor-pointer ${
-              role.id === r.id ? "bg-white font-semibold shadow-sm" : "text-neutral-500"
+            onClick={() => setSelectedRoleId(r.id)}
+            className={`rounded-lg px-1.5 py-2 transition cursor-pointer ${
+              role.id === r.id
+                ? "bg-white font-semibold shadow-sm"
+                : "text-neutral-500"
             }`}
           >
             {r.label}
@@ -156,9 +182,8 @@ export default function LoginForm() {
         <button
           type="button"
           onClick={() => fillDemoAccount(role)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#4E7A14] shadow-2xs transition hover:bg-[#EEF4E4] cursor-pointer"
+          className="inline-flex shrink-0 items-center rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#4E7A14] shadow-2xs transition hover:bg-[#EEF4E4] cursor-pointer"
         >
-          <Sparkles className="h-3 w-3" />
           <span>Isi demo</span>
         </button>
       </div>
@@ -174,7 +199,7 @@ export default function LoginForm() {
               autoComplete="username"
               value={identitas}
               onChange={(e) => setIdentitas(e.target.value)}
-              placeholder="Contoh: mitra@dongan.test atau 0812..."
+              placeholder={`Contoh: ${role.demoEmail}`}
               className={input}
             />
           </span>
@@ -213,7 +238,10 @@ export default function LoginForm() {
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p
+            role="alert"
+            className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700"
+          >
             {error}
           </p>
         )}
@@ -237,6 +265,10 @@ export default function LoginForm() {
         Belum punya akun?{" "}
         <Link href="/daftar" className="font-semibold text-[#5f8015]">
           Daftar
+        </Link>
+        {" · "}
+        <Link href="/masuk/admin" className="font-semibold text-[#5f8015]">
+          Portal Admin
         </Link>
       </p>
 

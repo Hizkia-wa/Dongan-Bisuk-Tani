@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Inter } from "next/font/google";
 import Image from "next/image";
 import { Sprout } from "lucide-react";
@@ -30,7 +31,9 @@ export default function MasukPage() {
       </section>
 
       <section className="flex items-center justify-center px-6 py-10">
-        <LoginForm />
+        <Suspense fallback={<div className="h-80 w-full max-w-sm animate-pulse rounded-2xl bg-neutral-100" />}>
+          <LoginForm />
+        </Suspense>
       </section>
     </main>
   );
